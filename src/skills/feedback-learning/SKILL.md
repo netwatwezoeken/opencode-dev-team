@@ -156,7 +156,7 @@ the plugin's Human-in-the-Loop principle and `/harness-audit`'s
 
 ## Audit Trail
 
-All changes are logged in `.claude/metrics/config-changelog.jsonl` (one JSON object per line, append-only).
+All changes are logged in `.opencode/metrics/config-changelog.jsonl` (one JSON object per line, append-only).
 
 ```json
 {
@@ -197,7 +197,7 @@ checked, so `/harness-audit` can later close the loop instead of letting
 lessons accumulate on the strength of the approval that admitted them alone.
 
 **Structured case** — the lesson is expected to move a metric in
-`metrics/session-digest.jsonl`:
+`.opencode/metrics/session-digest.jsonl`:
 
 ```json
 "evidence": {
@@ -207,7 +207,7 @@ lessons accumulate on the strength of the approval that admitted them alone.
 }
 ```
 
-- `metrics`: one or more metric names resolvable in a `session-digest.jsonl`
+- `.opencode/metrics`: one or more metric names resolvable in a `session-digest.jsonl`
   record (e.g. `rework`, `accuracy`, `cost_usd`, or a dotted path such as
   `rework.failed_edits`).
 - `direction`: `"increase"` or `"decrease"` — which way the metric should move
@@ -233,7 +233,7 @@ lesson. Authors can still explicitly set a different metric, direction, or
 **Prose lessons (`.claude/memory/` notes) are in scope.** The `evidence` field
 attaches at this changelog layer regardless of which resolution-order
 destination the lesson was written to; a memory-note lesson typically carries
-`"unmeasurable"`. Anything not logged to `.claude/metrics/config-changelog.jsonl`
+`"unmeasurable"`. Anything not logged to `.opencode/metrics/config-changelog.jsonl`
 is out of scope by construction.
 
 **Legacy entries** (written before this field existed) have no `evidence`
@@ -352,7 +352,7 @@ When a pattern is detected (minimum 3 occurrences), propose the change with rati
 
 ## Pending-Review Queue Disposition
 
-When `/session-review` surfaces entries from `.claude/metrics/pending-review.jsonl`, this
+When `/session-review` surfaces entries from `.opencode/metrics/pending-review.jsonl`, this
 skill handles the approve or reject decision for each finding.
 
 ### Matching

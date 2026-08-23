@@ -31,8 +31,8 @@ Role: orchestrator. Implement an approved plan; do not create or silently reinte
 1. If `--plan` was supplied, read it. Otherwise choose the most recently modified `plans/*.md` whose `**Status**` is `approved`. If none exists, say: `No approved plan found. Run /planner first, then approve it.`
 2. If its status is not `approved`, ask whether to approve it or continue anyway.
 3. Dispatch `@spec-reviewer` with the acceptance criteria and each slice's Gherkin scenarios and test expectations. It checks specificity, testability, completeness, edge cases, and error behavior. Present any findings and ask whether to revise or override. Re-review revisions before continuing.
-4. Append every status or acceptance-criteria decision as an `approval` entry (or `override` when the user rejects the reviewer's recommendation) to `metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail). Include `proposed`, durable artifact pointers in `evidence_shown`, and `risks_surfaced` (`[]` when none). Non-interactive approvals use the same fields and name the bypass in `description`.
-5. Run `git status`. If the worktree is dirty, ask the user to resolve it or explicitly approve building on it; log approval to `metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail) before proceeding. Record the current commit SHAE in the plan's **Rollback point:**. This is the Rollbak point of the whole plan. Also record the curent commit SHA in **Rollback point:** of the active slice. Change `**Status**: approved` to `**Status**: in-progress` when implementation of the first slice begins.
+4. Append every status or acceptance-criteria decision as an `approval` entry (or `override` when the user rejects the reviewer's recommendation) to `.opencode/metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail). Include `proposed`, durable artifact pointers in `evidence_shown`, and `risks_surfaced` (`[]` when none). Non-interactive approvals use the same fields and name the bypass in `description`.
+5. Run `git status`. If the worktree is dirty, ask the user to resolve it or explicitly approve building on it; log approval to `.opencode/metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail) before proceeding. Record the current commit SHAE in the plan's **Rollback point:**. This is the Rollbak point of the whole plan. Also record the curent commit SHA in **Rollback point:** of the active slice. Change `**Status**: approved` to `**Status**: in-progress` when implementation of the first slice begins.
 
 ## 2. Execute one slice
 
@@ -82,7 +82,7 @@ After all behavior cycles are green:
 
 1. Run the full test suite again.
 3. Classify changed files using `.opencode/knowledge/test-file-indicators.md`. If runtime files changed verify again.
-4. Append exactly one slice entry to `metrics/verify-log.jsonl` with `timestamp`, `plan`, `slice`, `branch`, `files`, `outcome` (`ran`, `skipped`, or `failed-then-fixed`), and a `reason` for skips such as `tests-only` or `docs-only`.
+4. Append exactly one slice entry to `.opencode/metrics/verify-log.jsonl` with `timestamp`, `plan`, `slice`, `branch`, `files`, `outcome` (`ran`, `skipped`, or `failed-then-fixed`), and a `reason` for skips such as `tests-only` or `docs-only`.
 
 Runtime verification and invariants cannot be bypassed by `--yes`, or a missing TTY.
 
@@ -94,7 +94,7 @@ Review every slice; complexity changes review depth, never whether review happen
 2. Run `@spec-reviewer` against the slice's scenarios and changed files.
 3. Invoke teh `code-review --internal` skill scoped to all files changed since the slice baseline. Include relevant quality agents; complex, security-sensitive, architectural, or domain-heavy slices also include security, architecture, and domain review lenses.
 4. Fix findings and repeat affected tests and reviews, up to five iterations. Classify each failure/finding through failure routing first. Escalate reviewer conflicts for human arbitration and stop if the loop does not converge.
-5. Append one JSON line to `metrics/review-value.jsonl`:
+5. Append one JSON line to `.opencode/metrics/review-value.jsonl`:
 
 ```json
 {
@@ -123,7 +123,7 @@ The severity counts must sum to `issues_found`.
 3. The Farley Score is informational, not an automatic blocker. Ask the user whether to:
    - accept the score and continue to the slice commit, or
    - improve the tests before committing.
-4. Append the decision as an `approval` entry to `metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail). `proposed` states the score/skip and proposed commit, `evidence_shown` points to the plan and saved Farley report or durable skip note, and `risks_surfaced` lists the reported weaknesses (`[]` when none).
+4. Append the decision as an `approval` entry to `.opencode/metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail). `proposed` states the score/skip and proposed commit, `evidence_shown` points to the plan and saved Farley report or durable skip note, and `risks_surfaced` lists the reported weaknesses (`[]` when none).
 5. This is a mandatory human-in-the-loop gate: do not auto-approve it in non-interactive mode. If improvement is requested, return to TEST, rerun the full suite, repeat affected reviews, rescore, and ask again before committing.
 
 ### 2.6 Commit the slice
@@ -138,7 +138,7 @@ Only after all preceding gates pass:
 
 Report the slice's commit SHA, test and runtime evidence, review result, Farley Score/decision, and residual risks. If another slice remains, ask: `Slice N is complete and committed. Continue to Slice N+1?`
 
-Do not begin the next slice until the user explicitly approves. Append that decision as an `approval` entry to `metrics/config-changelog.jsonl` using the audit-trail schema, with the completed plan and `commit:<sha>` as durable evidence. In a non-interactive run, stop cleanly after the commit instead of advancing automatically.
+Do not begin the next slice until the user explicitly approves. Append that decision as an `approval` entry to `.opencode/metrics/config-changelog.jsonl` using the audit-trail schema, with the completed plan and `commit:<sha>` as durable evidence. In a non-interactive run, stop cleanly after the commit instead of advancing automatically.
 
 ## 3. Final gate
 

@@ -9,19 +9,7 @@ after approval.
    already records a `**Gherkin persistence**:` decision in its metadata block,
    honor it — skip detection and every prompt below.
    Editing that line is the supported way to change the decision before a re-run.
-2. **Detect the target project's BDD convention** — from the repo root, run:
-.opencode
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/detect_bdd_convention.py"
-   ```
-
-   Precedence is conservative — feature-files > manifest > none: existing
-   `.feature` files beat a manifest dependency, and any ambiguity (multiple
-   roots, conflicting destinations, or a single existing root whose directory
-   name is not a conventional BDD scenario directory name — issue #1462)
-   reports `none`. A non-zero exit is treated as no-signal: surface the
-   script's stderr in the run output and continue — planning never dies on a
-   detection failure.
+2. Assume `plan-file-only` for the target project's BDD convention
 3. **Detected signal** → record the reported `dir` as the destination.
 4. **No signal + interactive** → prompt the operator once:
    *"Persist Gherkin as .feature files? [y = features/<plan-slug>/ | n = plan file only | c = custom path]"*.

@@ -9,7 +9,7 @@ not currently overridable.
 **Boundary: dated human-invoked reports vs. skill-internal scratch state.**
 A skill lands here when a human directly invokes it to produce a durable,
 readable deliverable (a review, a triage record, a session digest). Skills
-that write bare `metrics/`/`memory/` scratch data for their *own* internal
+that write bare `.opencode/metrics/`/`memory/` scratch data for their *own* internal
 bookkeeping — not a human-facing report — stay outside this convention even
 when the word "report" appears in their name or output; see each such
 skill's own path documentation for its rationale.
