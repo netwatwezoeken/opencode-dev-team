@@ -1,4 +1,6 @@
 import { type PluginInput, tool } from "@opencode-ai/plugin";
+import { access } from "node:fs/promises";
+import { resolve } from "node:path";
 import type { Logger } from "./logger.js";
 import type { Step, WorkflowTransitionCoordinator } from "./workflow-events.js";
 import { createTransitionPayload } from "./workflow-events.js";
@@ -38,6 +40,17 @@ export function workflowTools(
   _client: PluginInput["client"],
   logger: Logger,
   coordinator: WorkflowTransitionCoordinator,
+  referenceExists: (
+    directory: string,
+    reference: string,
+  ) => Promise<boolean> = async (directory, reference) => {
+    try {
+      await access(resolve(directory, reference));
+      return true;
+    } catch {
+      return false;
+    }
+  },
 ) {
   return {
     /**
@@ -80,6 +93,10 @@ export function workflowTools(
           return `Workflow complete. All steps (specs → planner → builder) approved.`;
         }
 
+        if (!(await referenceExists(ctx.directory, reference))) {
+          return `[ERROR] Referenced artifact does not exist: ${reference}. Staying on the "${step}" step.`;
+        }
+
         const payload = createTransitionPayload(step, ctx.agent, reference);
         if (!payload) {
           // Defensive: createTransitionPayload returns null only for 'builder', caught above.
@@ -115,43 +132,6 @@ export function workflowTools(
           `Active step: ${ctx.agent}`,
           next ? `Next step: ${next}` : "This is the final step.",
         ].join("\n");
-      },
-    }),
-
-    /**
-     * Starts the workflow at the given step in a clean TUI session.
-     */
-    workflow_start: tool({
-      description: "Start the workflow.",
-      args: {
-        start: tool.schema
-          .enum(["specs", "planner", "builder"])
-          .describe("The step to start from."),
-      },
-      async execute({ start }, ctx) {
-        try {
-          const outcome = await coordinator.select(
-            {
-              nextStep: start,
-              sourceAgent: ctx.agent,
-              targetAgent: start,
-              reference: "",
-            },
-            ctx.directory,
-          );
-          if (outcome.status !== "acknowledged") {
-            const reason =
-              outcome.status === "failed"
-                ? outcome.message
-                : "no companion ack received";
-            return `[ERROR] Starting the "${start}" step was initiated, but a clean session could not be started: ${reason}. Start a new session and run /${start} manually to continue.`;
-          }
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          return `[ERROR] Starting the "${start}" step was initiated, but the clean-session handoff failed: ${message}. Start a new session and run /${start} manually to continue.`;
-        }
-
-        return `Starting the "${start}" step in a clean session.`;
       },
     }),
   };

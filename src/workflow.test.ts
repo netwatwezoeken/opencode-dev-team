@@ -56,7 +56,12 @@ describe("workflow_advance", () => {
   it("requests a clean planner handoff with the approved spec reference", async () => {
     const client = makeClient();
     const coordinator = makeCoordinator(acknowledged("planner"));
-    const tools = workflowTools(client as any, makeLogger(), coordinator);
+    const tools = workflowTools(
+      client as any,
+      makeLogger(),
+      coordinator,
+      vi.fn().mockResolvedValue(true),
+    );
     const result = await tools.workflow_advance.execute(
       { approve: true, current: "specs", reference: "docs/specs/a.md" },
       makeCtx("specs") as any,
@@ -81,7 +86,12 @@ describe("workflow_advance", () => {
   it("requests a clean builder handoff with the approved plan reference", async () => {
     const client = makeClient();
     const coordinator = makeCoordinator(acknowledged("builder"));
-    const tools = workflowTools(client as any, makeLogger(), coordinator);
+    const tools = workflowTools(
+      client as any,
+      makeLogger(),
+      coordinator,
+      vi.fn().mockResolvedValue(true),
+    );
     const result = await tools.workflow_advance.execute(
       { approve: true, current: "planner", reference: "plans/a.md" },
       makeCtx("planner") as any,
@@ -108,7 +118,12 @@ describe("workflow_advance", () => {
       targetAgent: "builder",
       message: "session creation failed",
     });
-    const tools = workflowTools(client as any, makeLogger(), coordinator);
+    const tools = workflowTools(
+      client as any,
+      makeLogger(),
+      coordinator,
+      vi.fn().mockResolvedValue(true),
+    );
     const result = await tools.workflow_advance.execute(
       { approve: true, current: "planner", reference: "plans/a.md" },
       makeCtx("planner") as any,
@@ -123,7 +138,12 @@ describe("workflow_advance", () => {
       status: "timeout",
       targetAgent: "planner",
     });
-    const tools = workflowTools(makeClient() as any, makeLogger(), coordinator);
+    const tools = workflowTools(
+      makeClient() as any,
+      makeLogger(),
+      coordinator,
+      vi.fn().mockResolvedValue(true),
+    );
     const result = await tools.workflow_advance.execute(
       { approve: true, current: "specs", reference: "r" },
       makeCtx("specs") as any,
@@ -146,6 +166,27 @@ describe("workflow_advance", () => {
     );
   });
 
+  it("rejects approval when the referenced artifact does not exist", async () => {
+    const coordinator = makeCoordinator(acknowledged("planner"));
+    const tools = workflowTools(
+      makeClient() as any,
+      makeLogger(),
+      coordinator,
+      vi.fn().mockResolvedValue(false),
+    );
+    const result = await tools.workflow_advance.execute(
+      {
+        approve: true,
+        current: "specs",
+        reference: "docs/specs/missing.md",
+      },
+      makeCtx("specs") as any,
+    );
+
+    expect(coordinator.select).not.toHaveBeenCalled();
+    expect(result).toContain("does not exist");
+  });
+
   it("does nothing after the final builder step", async () => {
     const coordinator = makeCoordinator(acknowledged("builder"));
     const tools = workflowTools(makeClient() as any, makeLogger(), coordinator);
@@ -157,49 +198,5 @@ describe("workflow_advance", () => {
     expect(result).toBe(
       "Workflow complete. All steps (specs → planner → builder) approved.",
     );
-  });
-});
-
-describe("workflow_start", () => {
-  it.each(["specs", "planner", "builder"] as const)(
-    "starts %s in a clean session",
-    async (start) => {
-      const client = makeClient();
-      const coordinator = makeCoordinator(acknowledged(start));
-      const tools = workflowTools(client as any, makeLogger(), coordinator);
-      const result = await tools.workflow_start.execute(
-        { start },
-        makeCtx("build") as any,
-      );
-
-      expect(coordinator.select).toHaveBeenCalledWith(
-        {
-          nextStep: start,
-          sourceAgent: "build",
-          targetAgent: start,
-          reference: "",
-        },
-        "/project",
-      );
-      expect(result).toBe(`Starting the "${start}" step in a clean session.`);
-      expect(client.session.promptAsync).not.toHaveBeenCalled();
-      expect(client.session.summarize).not.toHaveBeenCalled();
-    },
-  );
-
-  it("reports a timeout without mutating the current session", async () => {
-    const client = makeClient();
-    const coordinator = makeCoordinator({
-      status: "timeout",
-      targetAgent: "specs",
-    });
-    const tools = workflowTools(client as any, makeLogger(), coordinator);
-    const result = await tools.workflow_start.execute(
-      { start: "specs" },
-      makeCtx("build") as any,
-    );
-    expect(result).toContain("[ERROR]");
-    expect(client.session.promptAsync).not.toHaveBeenCalled();
-    expect(client.session.summarize).not.toHaveBeenCalled();
   });
 });
