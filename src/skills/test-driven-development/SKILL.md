@@ -11,9 +11,9 @@ user-invocable: true
 
 Enforces strict RED-GREEN-REFACTOR discipline with verifiable gates. LLMs are especially prone to skipping tests or writing them after implementation — this skill exists because that tendency produces code that looks tested but isn't actually validated.
 
-**Positioning:** this is an **advisory methodology reference**, not a build cadence. `/builder` runs a single cadence — Code-First Small Batches: implement one behavior, write its test in the same cycle, refactor on every green. `/builder` never dispatches into this skill automatically. Use it only when a human explicitly asks for test-first discipline outside of `/builder`, or when auditing existing code for TDD discipline after the fact. When applied, every rule below still holds — including the Iron Law and its hard gates.
+**Positioning:** this is an **advisory methodology reference**, not a build cadence. `builder` runs a single cadence — Code-First Small Batches: implement one behavior, write its test in the same cycle, refactor on every green. `builder` never dispatches into this skill automatically. Use it only when a human explicitly asks for test-first discipline outside of `builder`, or when auditing existing code for TDD discipline after the fact. When applied, every rule below still holds — including the Iron Law and its hard gates.
 
-**Defect fixes are not covered by this advisory status.** General feature development under `/builder` uses Code-First Small Batches and never requires the full RED-GREEN-REFACTOR cycle in this skill. Fixing a bug is different and is **mandatory, not optional**: always reproduce the defect with a failing test before writing the fix. That hard gate lives in `.opencode/skills/systematic-debugging/SKILL.md` Phase 4, not here — this skill remains advisory-only for new-feature construction.
+**Defect fixes are not covered by this advisory status.** General feature development under `builder` uses Code-First Small Batches and never requires the full RED-GREEN-REFACTOR cycle in this skill. Fixing a bug is different and is **mandatory, not optional**: always reproduce the defect with a failing test before writing the fix. That hard gate lives in `.opencode/skills/systematic-debugging/SKILL.md` Phase 4, not here — this skill remains advisory-only for new-feature construction.
 
 ## Iron Law
 

@@ -83,7 +83,7 @@ or log a skip when non-interactive — and record + echo the resulting
 
 ### 4. Create the plans directory
 
-Create `plans/` if it doesn't exist. When writing the plan file, populate the `## Build Progress` section by copying slice and step titles from `## Slices`. These are the checkboxes `/builder` will update on disk as each step completes — a slice is checked off once all its steps are. Acceptance Criteria live only in the top-level `## Acceptance Criteria` section as PR-checklist material; the operator ticks each one at PR review time after behaviorally verifying it, not during build.
+Create `plans/` if it doesn't exist. When writing the plan file, populate the `## Build Progress` section by copying slice and step titles from `## Slices`. These are the checkboxes `builder` will update on disk as each step completes — a slice is checked off once all its steps are. Acceptance Criteria live only in the top-level `## Acceptance Criteria` section as PR-checklist material; the operator ticks each one at PR review time after behaviorally verifying it, not during build.
 
 ### 5. Run plan review personas
 
@@ -91,7 +91,7 @@ Before presenting to the user, dispatch the plan review personas in parallel as 
 
 #### 5a. Classify the plan tier
 
-Derive a **plan tier** from objective signals already on hand — the same `trivial | standard | complex` vocabulary `/builder` uses for per-step review depth, so the concept is consistent across the pipeline. Inputs: the slices, the file count, the per-step Complexity ratings, and whether the plan takes a stance on any high-reversal-cost axis in `.opencode/knowledge/decision-defaults.md`.
+Derive a **plan tier** from objective signals already on hand — the same `trivial | standard | complex` vocabulary `builder` uses for per-step review depth, so the concept is consistent across the pipeline. Inputs: the slices, the file count, the per-step Complexity ratings, and whether the plan takes a stance on any high-reversal-cost axis in `.opencode/knowledge/decision-defaults.md`.
 
 | Tier       | Signals                                                                                                                                                                                                   | Reviewers                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -130,7 +130,7 @@ Pass each reviewer the full plan content. Each returns a structured verdict (`ap
 
 **Surface any `scope_mismatches` (#865)** alongside the review summary, same visibility as `collisions` — never blocking. Unreconciled on approval → append it to `## Risks & Open Questions`.
 
-**First determine interactivity.** The run is **non-interactive** when any of these hold: `--yes` was passed is set in the environment, or stdin is not a usable TTY (`test -t 0` is false — the headless/CI/automation case). Otherwise it is **interactive**. This is the same non-interactive principle the GitHub-issue prompt below already follows; the approval gate now follows it too, so a headless `/planner`→`/builder` run never hangs waiting for input.
+**First determine interactivity.** The run is **non-interactive** when any of these hold: `--yes` was passed is set in the environment, or stdin is not a usable TTY (`test -t 0` is false — the headless/CI/automation case). Otherwise it is **interactive**. This is the same non-interactive principle the GitHub-issue prompt below already follows; the approval gate now follows it too, so a headless `planner`→`builder` run never hangs waiting for input.
 
 - **Interactive** (unchanged from prior behavior) → Display the plan and the review summary. Ask: "Approve this plan to begin implementation, or suggest changes?" Mark the plan status as `approved` once the user confirms. If the user requests changes, update the plan and re-present. This is the Phase 2→3 gate: append an `approval` entry to `.opencode/metrics/config-changelog.jsonl` per the [human-oversight-protocol § Audit trail](../skills/human-oversight-protocol/SKILL.md#audit-trail) schema — `proposed` names the plan (e.g. "Approve plan for <task>"), `evidence_shown` points at the plan file (and any spec artifact), `risks_surfaced` lists the plan's `## Risks & Open Questions` items (`[]` if none).
 - **Non-interactive** → do **not** prompt or block. Auto-approve: set `**Status**: approved` and append an explicit audit record to the plan so the bypass is **never silent** — add an `## Approval` section reading: `Auto-approved (non-interactive) at <date> — no human review gate. Trigger: <--yes | no TTY>.` Then continue, appending the same three-field `.opencode/metrics/config-changelog.jsonl` entry; `description` states the bypass trigger.

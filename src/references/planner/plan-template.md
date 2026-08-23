@@ -89,7 +89,7 @@ Feature: <feature name>
 
 ## Complexity Classification
 
-Each step must include a complexity rating that controls review depth during `/builder`:
+Each step must include a complexity rating that controls review depth during `builder`:
 
 | Rating | Criteria | Review depth |
 |--------|----------|--------------|
@@ -124,7 +124,7 @@ section when there are none.
 
 ## Build Progress
 
-This section is the machine-parseable recovery handle. `/builder` updates checkboxes here via Edit tool so progress survives a `/new` or session restart. `/continue` reads this section to determine the resume point.
+This section is the machine-parseable recovery handle. `builder` updates checkboxes here via Edit tool so progress survives a `/new` or session restart. `/continue` reads this section to determine the resume point.
 
 ### Slices
 

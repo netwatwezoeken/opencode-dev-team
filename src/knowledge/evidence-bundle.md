@@ -1,6 +1,6 @@
 # Evidence Bundle
 
-A structured "what was checked, and what wasn't" statement carried by `/builder`'s
+A structured "what was checked, and what wasn't" statement carried by `builder`'s
 final output. Verification here is a stack of scoped
 verifiers — unit suite, type check, lint, review agents, coverage delta,
 runtime verification (sub-step 4.9), Farley score — not one boolean. A green checkmark alone
@@ -23,7 +23,7 @@ a run with nothing to report in one of them.
 
 | Section | Content | Data source (already produced) |
 |---|---|---|
-| Checks run | One row per verifier: exact command executed + result summary | `/builder` suite output, review status, Farley score |
+| Checks run | One row per verifier: exact command executed + result summary | `builder` suite output, review status, Farley score |
 | Scope notes | What the executed suite does NOT verify for this diff | Review agents dispatched vs. skipped; gate steps reported "not applicable"; `.opencode/metrics/verify-log.jsonl` `skipped` reasons; absent tools (coverage, mutation) |
 | Untested regions | Coverage-derived statement of what the diff leaves unexercised | `baseline-coverage.json` + `coverage-history.json` line/branch % and delta; diff-scoped uncovered files from a coverage report artifact when one exists; "not measured" when none exists |
 | Residual risks | Consciously accepted risk, derived-first | Deferred/escalated findings (`.opencode/metrics/review-value.jsonl`), gate-bypass audit lines, structural-review waivers, negative coverage-delta warnings; author-judged prose may be appended but never substitutes for the derived rows |

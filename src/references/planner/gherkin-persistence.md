@@ -1,6 +1,6 @@
 # Resolving the Gherkin persistence decision
 
-Procedure for `/planner` step 3: decide where each slice's Gherkin will
+Procedure for `planner` step 3: decide where each slice's Gherkin will
 additionally be persisted as `.feature` files. The plan file remains the
 authoring surface; the `.feature` files are derived copies, written only
 after approval.

@@ -7,8 +7,8 @@ It provides a human-in-the-loop workflow with dedicated agents for three phases:
 | Phase   | Command    | Purpose                                                                     |
 | ------- | ---------- | --------------------------------------------------------------------------- |
 | Specs   | `/specs`   | Resolve ambiguity and define intent, architecture, and acceptance criteria. |
-| Planner | `/planner` | Decompose the feature into reviewed, testable vertical slices.              |
-| Builder | `/builder` | Implement the approved plan in small, verified batches.                     |
+| Planner | `planner` | Decompose the feature into reviewed, testable vertical slices.              |
+| Builder | `builder` | Implement the approved plan in small, verified batches.                     |
 
 Each phase advances only after its quality and approval gates pass.
 

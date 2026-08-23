@@ -29,7 +29,7 @@ You have been invoked with the `/test-improve` command.
 ## Orchestrator constraints
 
 1. **Delegate every phase.** Call the owning skill or agent (`/test-health`,
-   `/gherkin-derive`, `/issues-from-assessment`, `/builder`, `/coverage-baseline`,
+   `/gherkin-derive`, `/issues-from-assessment`, `builder`, `/coverage-baseline`,
    `/coverage-delta`, `/mutation-testing`, `mutation-kill` agent,
    `/quality-targets-converge`, `/test-design`, `/code-review`, `/apply-fixes`).
    Never re-implement their logic here.

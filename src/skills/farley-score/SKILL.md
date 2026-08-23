@@ -154,6 +154,6 @@ This is exactly the shape that forces a correction, for three concrete reasons:
 
 ## Integration
 
-- **test-review agent**: Farley Score is computed at orchestrator level (`/test-design` for existing tests, `/builder` Step 7 for branch tests) — not invoked directly from test-review.
+- **test-review agent**: Farley Score is computed at orchestrator level (`/test-design` for existing tests, `builder` Step 7 for branch tests) — not invoked directly from test-review.
 - **QA Engineer agent**: Uses Farley Score in quality reports
 - **Mutation testing skill**: Farley Score complements mutation score — high Farley + low mutation = assertions too weak
