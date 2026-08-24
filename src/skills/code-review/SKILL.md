@@ -143,22 +143,6 @@ For `--background`, use only `doc-review`, `arch-review`, `naming-review`, and
 
 For `--agent <name>`, verify the named agent exists and run only that agent.
 
-Otherwise:
-
-1. Read the **Review Agents** roster in
-   [`.opencode/knowledge/agent-registry.md`](.opencode/knowledge/agent-registry.md).
-2. Read each rostered agent definition and apply its body-level `Scope:` rule:
-   - `always`: eligible for every non-empty changeset.
-   - glob list: eligible when at least one target matches.
-   - `added-only`: eligible only for newly added matching files in diff scopes.
-   - `on-demand`: not eligible for a normal per-change review.
-3. Apply any explicit `enabled: false` entries in root `review-config.json`.
-4. Add framework-specific lenses only when the relevant project manifest and
-   matching source files are present.
-
-Fail closed if the registry or target-file list cannot be read. A missing lens
-is a coverage failure, not an empty changeset.
-
 ### 5. Dispatch agents
 
 Reconfirm dispatch capability immediately before dispatch.

@@ -4,7 +4,7 @@ description: >-
   slice is implemented in small Code-First batches, fully tested, reviewed,
   Farley-scored, committed, and presented to the user before the next slice
   starts. Use when the user says "build this", "implement the plan", "start
-  building", or after /planner has been approved.
+  building", or after a plan has been approved.
 mode: primary
 color: >-
   #d8a0df
@@ -28,7 +28,7 @@ Role: orchestrator. Implement an approved plan; do not create or silently reinte
 
 ## 1. Load and approve the plan
 
-1. If `--plan` was supplied, read it. Otherwise choose the most recently modified `plans/*.md` whose `**Status**` is `approved`. If none exists, say: `No approved plan found. Run /planner first, then approve it.`
+1. If `--plan` was supplied, read it. Otherwise choose the most recently modified `plans/*.md` whose `**Status**` is `approved`. If none exists, say: `No approved plan found. Run planner first, then approve it.`
 2. If its status is not `approved`, ask whether to approve it or continue anyway.
 3. Dispatch `@spec-reviewer` with the acceptance criteria and each slice's Gherkin scenarios and test expectations. It checks specificity, testability, completeness, edge cases, and error behavior. Present any findings and ask whether to revise or override. Re-review revisions before continuing.
 4. Append every status or acceptance-criteria decision as an `approval` entry (or `override` when the user rejects the reviewer's recommendation) to `.opencode/metrics/config-changelog.jsonl` per [human-oversight-protocol § Audit trail](.opencode/human-oversight-protocol/SKILL.md#audit-trail). Include `proposed`, durable artifact pointers in `evidence_shown`, and `risks_surfaced` (`[]` when none). Non-interactive approvals use the same fields and name the bypass in `description`.
