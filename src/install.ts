@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
+import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { version } from "../package.json"
 
@@ -21,52 +21,96 @@ export const INSTALLABLE_DIRECTORIES = [
 export type InstallableDirectory = (typeof INSTALLABLE_DIRECTORIES)[number]
 
 /**
- * Copies the bundled `directory` into <project>/.opencode/<directory>/
- * so that opencode auto-discovers it in the project.
- *
- * Installation runs only when the recorded version (the semaphore file
- * .opencode/opencode-dev-team.version) differs from the current package
- * version. Delete that file to force a re-install.
- *
- * Returns true when files were (re)installed, false when already up to date.
+ * State recorded in .opencode/opencode-dev-team.version so installs are
+ * skipped when up to date and retried when a directory is missing.
  */
-export async function installAssets(projectDirectory: string, directory: InstallableDirectory): Promise<boolean> {
-  const opencodeDir = join(projectDirectory, ".opencode")
-  const sourceDir = join(import.meta.dir, directory)
-  const targetDir = join(opencodeDir, directory)
-  const versionFile = join(opencodeDir, VERSION_FILE)
+interface InstallState {
+  readonly version: string
+  readonly installed: readonly InstallableDirectory[]
+}
 
+function isInstallableDirectory(value: unknown): value is InstallableDirectory {
+  return typeof value === "string" && (INSTALLABLE_DIRECTORIES as readonly string[]).includes(value)
+}
+
+async function isDirectory(path: string): Promise<boolean> {
   try {
-    const installedVersion = await readFile(versionFile, "utf8")
-    if (installedVersion.trim() === version) return false
+    return (await stat(path)).isDirectory()
   } catch {
-    // No version file yet: install below.
+    return false
   }
+}
 
+async function readState(opencodeDir: string): Promise<InstallState> {
+  try {
+    const raw = await readFile(join(opencodeDir, VERSION_FILE), "utf8")
+    const parsed: unknown = JSON.parse(raw)
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      typeof (parsed as { version?: unknown }).version === "string" &&
+      Array.isArray((parsed as { installed?: unknown }).installed)
+    ) {
+      const state = parsed as { version: string; installed: unknown[] }
+      return { version: state.version, installed: state.installed.filter(isInstallableDirectory) }
+    }
+  } catch {
+    // No version file yet, or a legacy plain-text version file: treat as not installed.
+  }
+  return { version: "", installed: [] }
+}
+
+/**
+ * Copies the bundled `directory` into <project>/.opencode/<directory>/
+ * so that opencode auto-discovers it in the project. Existing files are
+ * overwritten.
+ */
+export async function installAssets(projectDirectory: string, directory: InstallableDirectory): Promise<void> {
+  const targetDir = join(projectDirectory, ".opencode", directory)
   await mkdir(targetDir, { recursive: true })
-  await cp(sourceDir, targetDir, {
+  await cp(join(import.meta.dir, directory), targetDir, {
     recursive: true,
     force: true,
     filter: (src) => !src.endsWith(".DS_Store"),
   })
-  await writeFile(versionFile, version, "utf8")
-  return true
 }
 
 /**
- * Installs all bundled directories into <project>/.opencode/. A failure on
- * one directory does not prevent the others from being installed.
+ * Installs all bundled directories into <project>/.opencode/.
+ *
+ * A directory is (re)installed when the recorded version differs from the
+ * current package version, when it was not recorded as installed, or when
+ * it is missing from disk. A failure on one directory does not prevent the
+ * others from being installed and is retried on the next run. Delete
+ * `.opencode/opencode-dev-team.version` to force a full re-install.
  *
  * Returns the number of directories that were (re)installed.
  */
 export async function installAll(projectDirectory: string): Promise<number> {
+  const opencodeDir = join(projectDirectory, ".opencode")
+  const state = await readState(opencodeDir)
+
   let installed = 0
   for (const directory of INSTALLABLE_DIRECTORIES) {
+    const upToDate =
+      state.version === version && state.installed.includes(directory) && (await isDirectory(join(opencodeDir, directory)))
+    if (upToDate) continue
+
     try {
-      if (await installAssets(projectDirectory, directory)) installed++
+      await installAssets(projectDirectory, directory)
+      installed++
     } catch {
-      // Skip a directory we cannot install rather than breaking plugin setup.
+      // Skip a directory we cannot install; it is retried on the next run.
     }
   }
+
+  if (installed > 0) {
+    const present: InstallableDirectory[] = []
+    for (const directory of INSTALLABLE_DIRECTORIES) {
+      if (await isDirectory(join(opencodeDir, directory))) present.push(directory)
+    }
+    await writeFile(join(opencodeDir, VERSION_FILE), JSON.stringify({ version, installed: present }, null, 2) + "\n", "utf8")
+  }
+
   return installed
 }

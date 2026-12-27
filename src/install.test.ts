@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { version } from "../package.json"
-import { INSTALLABLE_DIRECTORIES, installAssets } from "./install.js"
+import { INSTALLABLE_DIRECTORIES, installAll, installAssets, type InstallableDirectory } from "./install.js"
 
 async function withTempProject<T>(fn: (project: string) => Promise<T>): Promise<T> {
   const project = await mkdtemp(join(tmpdir(), "opencode-dev-team-test-"))
@@ -14,49 +14,101 @@ async function withTempProject<T>(fn: (project: string) => Promise<T>): Promise<
   }
 }
 
-const sourceFile = (name: string) => join(import.meta.dir, "knowledge", name)
+function versionFile(project: string) {
+  return join(project, ".opencode", "opencode-dev-team.version")
+}
+
+async function writeState(project: string, installed: InstallableDirectory[], pkgVersion = version) {
+  const opencodeDir = join(project, ".opencode")
+  await mkdir(opencodeDir, { recursive: true })
+  await writeFile(versionFile(project), JSON.stringify({ version: pkgVersion, installed }, null, 2) + "\n", "utf8")
+}
+
+async function materialize(project: string, directory: InstallableDirectory, marker: string) {
+  const dir = join(project, ".opencode", directory)
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, "marker.md"), marker, "utf8")
+}
 
 test("INSTALLABLE_DIRECTORIES covers the bundled directories", () => {
   expect(INSTALLABLE_DIRECTORIES).toEqual(["agents", "commands", "knowledge", "references", "skills", "subagents"])
 })
 
-test("installAssets copies the directory and writes the version file when none exists", async () => {
+test("installAssets copies the directory into .opencode/", async () => {
   await withTempProject(async (project) => {
-    const installed = await installAssets(project, "knowledge")
-    expect(installed).toBe(true)
-
-    const versionFile = join(project, ".opencode", "opencode-dev-team.version")
-    expect(await readFile(versionFile, "utf8")).toBe(version)
+    await installAssets(project, "knowledge")
 
     const target = join(project, ".opencode", "knowledge", "decision-defaults.md")
-    expect(await readFile(target, "utf8")).toBe(await readFile(sourceFile("decision-defaults.md"), "utf8"))
+    expect(await readFile(target, "utf8")).toBe(await readFile(join(import.meta.dir, "knowledge", "decision-defaults.md"), "utf8"))
   })
 })
 
-test("installAssets skips when the recorded version matches", async () => {
+test("installAll installs every directory and writes the version file when none exists", async () => {
   await withTempProject(async (project) => {
-    const opencodeDir = join(project, ".opencode", "knowledge")
-    await mkdir(opencodeDir, { recursive: true })
-    await writeFile(join(project, ".opencode", "opencode-dev-team.version"), version, "utf8")
-    const marker = join(opencodeDir, "marker.md")
-    await writeFile(marker, "local edits", "utf8")
+    const installed = await installAll(project)
+    expect(installed).toBe(INSTALLABLE_DIRECTORIES.length)
 
-    const installed = await installAssets(project, "knowledge")
-    expect(installed).toBe(false)
-    expect(await readFile(marker, "utf8")).toBe("local edits")
+    for (const directory of INSTALLABLE_DIRECTORIES) {
+      expect((await import("node:fs/promises")).default.stat(join(project, ".opencode", directory))).toBeDefined()
+    }
+    expect(JSON.parse(await readFile(versionFile(project), "utf8"))).toEqual({ version, installed: [...INSTALLABLE_DIRECTORIES] })
   })
 })
 
-test("installAssets reinstalls when the recorded version differs", async () => {
+test("installAll skips when the version matches and every directory is present", async () => {
   await withTempProject(async (project) => {
-    const opencodeDir = join(project, ".opencode", "knowledge")
-    await mkdir(opencodeDir, { recursive: true })
-    await writeFile(join(project, ".opencode", "opencode-dev-team.version"), "0.0.0-stale", "utf8")
-    const file = join(opencodeDir, "decision-defaults.md")
-    await writeFile(file, "stale content", "utf8")
+    await writeState(project, [...INSTALLABLE_DIRECTORIES])
+    for (const directory of INSTALLABLE_DIRECTORIES) {
+      await materialize(project, directory, `local edits in ${directory}`)
+    }
 
-    const installed = await installAssets(project, "knowledge")
-    expect(installed).toBe(true)
-    expect(await readFile(file, "utf8")).toBe(await readFile(sourceFile("decision-defaults.md"), "utf8"))
+    const installed = await installAll(project)
+    expect(installed).toBe(0)
+    expect(await readFile(join(project, ".opencode", "knowledge", "marker.md"), "utf8")).toBe("local edits in knowledge")
+  })
+})
+
+test("installAll reinstalls a missing directory even when the version matches", async () => {
+  await withTempProject(async (project) => {
+    await writeState(project, [...INSTALLABLE_DIRECTORIES])
+    for (const directory of INSTALLABLE_DIRECTORIES) {
+      await materialize(project, directory, `local edits in ${directory}`)
+    }
+    await rm(join(project, ".opencode", "knowledge"), { recursive: true, force: true })
+
+    const installed = await installAll(project)
+    expect(installed).toBe(1)
+
+    const target = join(project, ".opencode", "knowledge", "decision-defaults.md")
+    expect(await readFile(target, "utf8")).toBe(await readFile(join(import.meta.dir, "knowledge", "decision-defaults.md"), "utf8"))
+    expect(await readFile(join(project, ".opencode", "agents", "marker.md"), "utf8")).toBe("local edits in agents")
+  })
+})
+
+test("installAll reinstalls everything when the version differs", async () => {
+  await withTempProject(async (project) => {
+    await writeState(project, [...INSTALLABLE_DIRECTORIES], "0.0.0-stale")
+    for (const directory of INSTALLABLE_DIRECTORIES) {
+      await materialize(project, directory, "stale content")
+    }
+
+    const installed = await installAll(project)
+    expect(installed).toBe(INSTALLABLE_DIRECTORIES.length)
+    expect(await readFile(join(project, ".opencode", "knowledge", "decision-defaults.md"), "utf8")).toBe(
+      await readFile(join(import.meta.dir, "knowledge", "decision-defaults.md"), "utf8"),
+    )
+    expect(JSON.parse(await readFile(versionFile(project), "utf8")).version).toBe(version)
+  })
+})
+
+test("installAll treats a legacy plain-text version file as not installed", async () => {
+  await withTempProject(async (project) => {
+    const opencodeDir = join(project, ".opencode")
+    await mkdir(opencodeDir, { recursive: true })
+    await writeFile(versionFile(project), version, "utf8")
+
+    const installed = await installAll(project)
+    expect(installed).toBe(INSTALLABLE_DIRECTORIES.length)
+    expect(JSON.parse(await readFile(versionFile(project), "utf8"))).toEqual({ version, installed: [...INSTALLABLE_DIRECTORIES] })
   })
 })
