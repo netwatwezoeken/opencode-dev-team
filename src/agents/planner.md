@@ -8,11 +8,19 @@ description: >-
 mode: all
 color: >-
   #b8d7a3
-permission:
-  edit:
-    "*": deny
-    "plans/**": allow
-  gherkin_export: allow
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: edit
+    resource: "plans/**"
+    effect: allow
+  - action: gherkin_export
+    resource: "*"
+    effect: allow
+  - action: workflow.advance
+    resource: "*"
+    effect: ask
 ---
 
 # Plan
@@ -159,4 +167,5 @@ finished, call `workflow_advance` with:
 Do not call `workflow_advance` until approval and persistence are complete. The
 workflow handoff opens a clean session with `builder` selected and a title
 derived from the plan path. It does not submit a command or prompt in that new
-session.
+session. As a user-driven alternative, after explicit approval the user may run
+`/advance <plan-path>` to perform the same handoff.

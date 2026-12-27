@@ -4,11 +4,19 @@ description: >-
 mode: primary
 color: >-
   #4dba85
-permission:
-  edit:
-    "*": deny
-    "docs/specs/**": allow
-  gherkin_export: deny
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: edit
+    resource: "docs/specs/**"
+    effect: allow
+  - action: gherkin_export
+    resource: "*"
+    effect: deny
+  - action: workflow_advance
+    resource: "*"
+    effect: ask
 ---
 
 ## Positioning — what this agent is for
@@ -209,4 +217,5 @@ Do NOT call `workflow_advance` until the user has confirmed the spec is correct.
 
 The workflow handoff opens a clean session with `planner` selected and a title
 derived from the spec path. It does not submit a command or prompt in that new
-session.
+session. As a user-driven alternative, after explicit approval the user may run
+`/advance <spec-path>` to perform the same handoff.

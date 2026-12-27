@@ -1,202 +1,28 @@
-import { describe, expect, it, vi, type Mock } from "vitest";
-import { workflowTools } from "./workflow.js";
-import type {
-  TransitionOutcome,
-  WorkflowSelectionInput,
-  WorkflowTransitionCoordinator,
-} from "./workflow-events.js";
-import type { Logger } from "./logger.js";
+import { expect, test } from "bun:test"
+import { isWorkflowStep, NEXT_STEP, WORKFLOW_STEPS, workflowTitle } from "./workflow.js"
 
-function makeLogger(): Logger {
-  return {
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: vi.fn().mockReturnThis(),
-  } as unknown as Logger;
-}
+test("WORKFLOW_STEPS contains the expected steps", () => {
+  expect(WORKFLOW_STEPS).toEqual(["specs", "planner", "builder"])
+})
 
-function makeClient() {
-  return {
-    session: {
-      promptAsync: vi.fn(),
-      summarize: vi.fn(),
-    },
-  };
-}
+test("NEXT_STEP maps each step to the next one", () => {
+  expect(NEXT_STEP.specs).toBe("planner")
+  expect(NEXT_STEP.planner).toBe("builder")
+  expect(NEXT_STEP.builder).toBeNull()
+})
 
-function makeCtx(agent = "specs") {
-  return {
-    sessionID: "session",
-    messageID: "message",
-    agent,
-    directory: "/project",
-    worktree: "/project",
-  };
-}
+test("isWorkflowStep returns true for valid steps", () => {
+  expect(isWorkflowStep("specs")).toBe(true)
+  expect(isWorkflowStep("planner")).toBe(true)
+  expect(isWorkflowStep("builder")).toBe(true)
+})
 
-function makeCoordinator(
-  outcome: TransitionOutcome,
-): WorkflowTransitionCoordinator & { select: Mock } {
-  return { select: vi.fn().mockResolvedValue(outcome) };
-}
+test("isWorkflowStep returns false for invalid steps", () => {
+  expect(isWorkflowStep("unknown")).toBe(false)
+  expect(isWorkflowStep("")).toBe(false)
+})
 
-function acknowledged(
-  targetAgent: "specs" | "planner" | "builder",
-): TransitionOutcome {
-  return {
-    status: "acknowledged",
-    targetAgent,
-    sessionID: `${targetAgent}-session`,
-  };
-}
-
-describe("workflow_advance", () => {
-  it("requests a clean planner handoff with the approved spec reference", async () => {
-    const client = makeClient();
-    const coordinator = makeCoordinator(acknowledged("planner"));
-    const tools = workflowTools(
-      client as any,
-      makeLogger(),
-      coordinator,
-      vi.fn().mockResolvedValue(true),
-    );
-    const result = await tools.workflow_advance.execute(
-      { approve: true, current: "specs", reference: "docs/specs/a.md" },
-      makeCtx("specs") as any,
-    );
-
-    expect(coordinator.select).toHaveBeenCalledWith(
-      {
-        nextStep: "planner",
-        sourceAgent: "specs",
-        targetAgent: "planner",
-        reference: "docs/specs/a.md",
-      } satisfies WorkflowSelectionInput,
-      "/project",
-    );
-    expect(result).toBe(
-      '"specs" approved. Started "planner" in a clean session.',
-    );
-    expect(client.session.promptAsync).not.toHaveBeenCalled();
-    expect(client.session.summarize).not.toHaveBeenCalled();
-  });
-
-  it("requests a clean builder handoff with the approved plan reference", async () => {
-    const client = makeClient();
-    const coordinator = makeCoordinator(acknowledged("builder"));
-    const tools = workflowTools(
-      client as any,
-      makeLogger(),
-      coordinator,
-      vi.fn().mockResolvedValue(true),
-    );
-    const result = await tools.workflow_advance.execute(
-      { approve: true, current: "planner", reference: "plans/a.md" },
-      makeCtx("planner") as any,
-    );
-
-    expect(coordinator.select).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sourceAgent: "planner",
-        targetAgent: "builder",
-        reference: "plans/a.md",
-      }),
-      "/project",
-    );
-    expect(result).toBe(
-      '"planner" approved. Started "builder" in a clean session.',
-    );
-    expect(client.session.promptAsync).not.toHaveBeenCalled();
-  });
-
-  it("reports companion failure without claiming that a clean session started", async () => {
-    const client = makeClient();
-    const coordinator = makeCoordinator({
-      status: "failed",
-      targetAgent: "builder",
-      message: "session creation failed",
-    });
-    const tools = workflowTools(
-      client as any,
-      makeLogger(),
-      coordinator,
-      vi.fn().mockResolvedValue(true),
-    );
-    const result = await tools.workflow_advance.execute(
-      { approve: true, current: "planner", reference: "plans/a.md" },
-      makeCtx("planner") as any,
-    );
-    expect(result).toMatch(/^\[ERROR\]/);
-    expect(result).toContain("session creation failed");
-    expect(result).not.toContain("Started");
-  });
-
-  it("reports timeout without claiming that a clean session started", async () => {
-    const coordinator = makeCoordinator({
-      status: "timeout",
-      targetAgent: "planner",
-    });
-    const tools = workflowTools(
-      makeClient() as any,
-      makeLogger(),
-      coordinator,
-      vi.fn().mockResolvedValue(true),
-    );
-    const result = await tools.workflow_advance.execute(
-      { approve: true, current: "specs", reference: "r" },
-      makeCtx("specs") as any,
-    );
-    expect(result).toMatch(/^\[ERROR\]/);
-    expect(result).toContain("no TUI companion acknowledged");
-    expect(result).not.toContain("Started");
-  });
-
-  it("does nothing when approval is false", async () => {
-    const coordinator = makeCoordinator(acknowledged("builder"));
-    const tools = workflowTools(makeClient() as any, makeLogger(), coordinator);
-    const result = await tools.workflow_advance.execute(
-      { approve: false, current: "planner", reference: "r" },
-      makeCtx("planner") as any,
-    );
-    expect(coordinator.select).not.toHaveBeenCalled();
-    expect(result).toBe(
-      'Step "planner" not approved. Staying on the current step.',
-    );
-  });
-
-  it("rejects approval when the referenced artifact does not exist", async () => {
-    const coordinator = makeCoordinator(acknowledged("planner"));
-    const tools = workflowTools(
-      makeClient() as any,
-      makeLogger(),
-      coordinator,
-      vi.fn().mockResolvedValue(false),
-    );
-    const result = await tools.workflow_advance.execute(
-      {
-        approve: true,
-        current: "specs",
-        reference: "docs/specs/missing.md",
-      },
-      makeCtx("specs") as any,
-    );
-
-    expect(coordinator.select).not.toHaveBeenCalled();
-    expect(result).toContain("does not exist");
-  });
-
-  it("does nothing after the final builder step", async () => {
-    const coordinator = makeCoordinator(acknowledged("builder"));
-    const tools = workflowTools(makeClient() as any, makeLogger(), coordinator);
-    const result = await tools.workflow_advance.execute(
-      { approve: true, current: "builder", reference: "r" },
-      makeCtx("builder") as any,
-    );
-    expect(coordinator.select).not.toHaveBeenCalled();
-    expect(result).toBe(
-      "Workflow complete. All steps (specs → planner → builder) approved.",
-    );
-  });
-});
+test("workflowTitle returns a formatted string", () => {
+  expect(workflowTitle("specs", "docs/spec.md")).toBe("Workflow: specs — docs/spec.md")
+  expect(workflowTitle("builder", "plan.md")).toBe("Workflow: builder — plan.md")
+})

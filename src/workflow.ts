@@ -1,138 +1,35 @@
-import { type PluginInput, tool } from "@opencode-ai/plugin";
-import { access } from "node:fs/promises";
-import { resolve } from "node:path";
-import type { Logger } from "./logger.js";
-import type { Step, WorkflowTransitionCoordinator } from "./workflow-events.js";
-import { createTransitionPayload } from "./workflow-events.js";
+import { access, stat } from "node:fs/promises"
+import { resolve } from "node:path"
+import { WORKFLOW_SESSION_MARKER } from "./workflow-constants.js"
 
-export type { Step } from "./workflow-events.js";
+export { WORKFLOW_SESSION_MARKER } from "./workflow-constants.js"
 
-export const NEXT: Record<Step, Step | null> = {
+export const WORKFLOW_STEPS = ["specs", "planner", "builder"] as const
+
+export type WorkflowStep = (typeof WORKFLOW_STEPS)[number]
+
+export const NEXT_STEP: Record<WorkflowStep, WorkflowStep | null> = {
   specs: "planner",
   planner: "builder",
   builder: null,
-};
-
-// ---------------------------------------------------------------------------
-// Outcome formatting helpers
-// ---------------------------------------------------------------------------
-
-function formatTransitionOutcome(
-  step: Step,
-  next: Step,
-  outcome: {
-    status: "acknowledged" | "failed" | "timeout";
-    targetAgent: string;
-    message?: string;
-  },
-): string {
-  if (outcome.status === "acknowledged") {
-    return `"${step}" approved. Started "${outcome.targetAgent}" in a clean session.`;
-  }
-  if (outcome.status === "failed") {
-    return `[ERROR] "${step}" approved but starting "${next}" in a clean session failed: ${outcome.message ?? "unknown error"}. Load the companion TUI plugin and restart opencode, then run workflow_status to confirm the current step.`;
-  }
-  // timeout
-  return `[ERROR] "${step}" approved but no TUI companion acknowledged the transition to "${next}". Load the companion TUI plugin and restart opencode, then run workflow_status to confirm the current step.`;
 }
 
-export function workflowTools(
-  _client: PluginInput["client"],
-  logger: Logger,
-  coordinator: WorkflowTransitionCoordinator,
-  referenceExists: (
-    directory: string,
-    reference: string,
-  ) => Promise<boolean> = async (directory, reference) => {
-    try {
-      await access(resolve(directory, reference));
-      return true;
-    } catch {
-      return false;
-    }
-  },
-) {
-  return {
-    /**
-     * Approve the current workflow step and emit a transition event.
-     * The coordinator asks the TUI companion to start the next step in a clean session.
-     */
-    workflow_advance: tool({
-      description: [
-        "Approve the current workflow step and automatically advance to the next one.",
-        "Only call this after the user has explicitly approved the current step's output.",
-        "Do NOT call this speculatively.",
-      ].join(" "),
-      args: {
-        approve: tool.schema
-          .boolean()
-          .describe(
-            "Set to true only when the user has explicitly approved the current step.",
-          ),
-        current: tool.schema
-          .enum(["specs", "planner", "builder"])
-          .describe("The step that is being approved."),
-        reference: tool.schema.string().describe("name of the spec file."),
-      },
-      async execute({ approve, current, reference }, ctx) {
-        logger.info("workflow_advance called", {
-          approve,
-          current,
-          reference,
-          sessionID: ctx.sessionID,
-        });
-        const step = ctx.agent as Step;
+export function isWorkflowStep(agent: string): agent is WorkflowStep {
+  return WORKFLOW_STEPS.includes(agent as WorkflowStep)
+}
 
-        if (!approve) {
-          return `Step "${step}" not approved. Staying on the current step.`;
-        }
+export async function existingReference(directory: string, reference: string): Promise<string | undefined> {
+  if (!reference.trim()) return undefined
 
-        const next = NEXT[step];
+  const path = resolve(directory, reference)
+  try {
+    await access(path)
+    return (await stat(path)).isFile() ? path : undefined
+  } catch {
+    return undefined
+  }
+}
 
-        if (!next) {
-          return `Workflow complete. All steps (specs → planner → builder) approved.`;
-        }
-
-        if (!(await referenceExists(ctx.directory, reference))) {
-          return `[ERROR] Referenced artifact does not exist: ${reference}. Staying on the "${step}" step.`;
-        }
-
-        const payload = createTransitionPayload(step, ctx.agent, reference);
-        if (!payload) {
-          // Defensive: createTransitionPayload returns null only for 'builder', caught above.
-          return `[ERROR] "${step}" workflow transition event could not be published.`;
-        }
-
-        let outcome;
-        try {
-          outcome = await coordinator.select(payload, ctx.directory);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          return `[ERROR] "${step}" workflow transition event could not be published: ${msg}. Load the companion TUI plugin and restart opencode, then run workflow_status to confirm the current step.`;
-        }
-
-        return formatTransitionOutcome(step, next, outcome);
-      },
-    }),
-
-    /**
-     * Utility tool the user (or any step agent) can call to check where
-     * the workflow currently is.
-     */
-    workflow_status: tool({
-      description: "Report which workflow step is currently active.",
-      args: {
-        current: tool.schema
-          .enum(["specs", "planner", "builder"])
-          .describe("The step you believe is currently active."),
-      },
-      async execute({ current }, ctx) {
-        const next = NEXT[ctx.agent as Step];
-        return [
-          `Active step: ${ctx.agent}`,
-          next ? `Next step: ${next}` : "This is the final step.",
-        ].join("\n");
-      },
-    }),
-  };
+export function workflowTitle(step: WorkflowStep, reference: string): string {
+  return `Workflow: ${step} — ${reference}`
 }
