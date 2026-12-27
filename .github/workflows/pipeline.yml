@@ -22,12 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Installs the toolchain pinned in mise.toml (bun 1.3.2, etc.) and
       # caches it, so CI runs the exact same versions as local dev.
       - name: Set up mise
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v3
         with:
           install: true
           cache: true
@@ -52,12 +52,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Installs the toolchain pinned in mise.toml (bun 1.3.2, etc.) and
       # caches it, so CI runs the exact same versions as local dev.
       - name: Set up mise
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v3
         with:
           install: true
           cache: true
@@ -73,7 +73,7 @@ jobs:
       - name: Set up Node registry
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           registry-url: 'https://registry.npmjs.org'
 
       # setup-node ships an older bundled npm; OIDC Trusted Publishing needs
