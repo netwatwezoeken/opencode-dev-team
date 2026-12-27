@@ -41,8 +41,10 @@ workflow tools but cannot create and select clean TUI sessions, so transitions r
 that the companion TUI plugin is not loaded.
 
 opencode installs the package automatically. On first use, the plugin installs its 
-bundled agents, commands, knowledge, references, and skills into the project's 
-`.opencode/` directory.
+bundled agents, commands, knowledge, references, skills, and subagents into the 
+project's `.opencode/` directory. Files are (re)installed whenever the package 
+version changes; delete `.opencode/opencode-dev-team.version` to force a 
+re-install.
 
 ### Model routing
 

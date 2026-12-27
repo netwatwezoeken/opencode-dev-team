@@ -9,6 +9,7 @@ import {
   workflowTitle,
   type WorkflowStep,
 } from "./workflow.js"
+import { installAll } from "./install.js"
 
 type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 
@@ -47,6 +48,11 @@ export default Plugin.define({
   id: "nwwz-agentic-dev",
   async setup(ctx) {
     await ctx.storage.set("loaded", true)
+
+    // On first use (or after a version bump) install the bundled agents,
+    // commands, knowledge, references, skills and subagents into the
+    // project's .opencode/ directory.
+    await installAll(ctx.location.directory)
 
     await ctx.tool.transform((editor) => {
       editor.add({
