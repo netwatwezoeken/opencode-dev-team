@@ -80,7 +80,7 @@ Keep scenarios implementation-independent (no databases, selectors, or internal 
 
 ### 3. Create the plan
 
-Write the plan file using the structure in `.opencode/references/plan-template.md` (goal,
+Write the plan file using the structure in `.opencode/references/planner/plan-template.md` (goal,
 acceptance criteria, per-slice Gherkin + Code-First Small Batches steps, parallelization DAG, complexity
 classification, pre-PR gate, skipped-findings, risks, and the machine-parseable
 Build Progress section).
