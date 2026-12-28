@@ -33,3 +33,19 @@ export async function existingReference(directory: string, reference: string): P
 export function workflowTitle(step: WorkflowStep, reference: string): string {
   return `Workflow: ${step} — ${reference}`
 }
+
+/**
+ * The initial prompt submitted to a newly created session for `step` so it
+ * begins work immediately instead of waiting for user input. The wording
+ * matches each agent's own trigger phrases.
+ */
+export function initialPrompt(step: WorkflowStep, reference: string): string {
+  switch (step) {
+    case "planner":
+      return `Make a plan for ${reference}.`
+    case "builder":
+      return `Implement the plan ${reference}.`
+    case "specs":
+      return `Write the spec for ${reference}.`
+  }
+}

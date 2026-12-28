@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { relative } from "node:path"
 import {
   existingReference,
+  initialPrompt,
   isWorkflowStep,
   NEXT_STEP,
   WORKFLOW_SESSION_MARKER,
@@ -41,7 +42,21 @@ async function createNextSession(
     },
   })
 
-  return { complete: false as const, next, reference, sessionID: created.id }
+  // Auto-start the new session with an initial prompt so it begins work
+  // without waiting for user input. Best-effort: a failure leaves the
+  // session created (the user can start it manually) rather than aborting.
+  let promptSent = false
+  try {
+    await ctx.session.prompt({
+      sessionID: created.id,
+      text: initialPrompt(next, reference),
+    })
+    promptSent = true
+  } catch {
+    // Leave the session created; it will be started manually.
+  }
+
+  return { complete: false as const, next, reference, sessionID: created.id, promptSent }
 }
 
 export default Plugin.define({
@@ -102,8 +117,11 @@ export default Plugin.define({
           const result = await createNextSession(ctx, toolContext.sessionID, current, referencePath)
           if (result.complete) return { content: "Workflow complete. All steps (specs → planner → builder) are approved." }
 
+          const started = result.promptSent
+            ? ` Started it with: "${initialPrompt(result.next, result.reference)}"`
+            : " (auto-start failed; start it manually)"
           return {
-            content: `"${current}" approved. Created a clean "${result.next}" session (${result.sessionID}) titled "${workflowTitle(result.next, result.reference)}". The TUI plugin will open it when that plugin part is loaded.`,
+            content: `"${current}" approved. Created a clean "${result.next}" session (${result.sessionID}) titled "${workflowTitle(result.next, result.reference)}".${started} The TUI will open it when that plugin part is loaded.`,
           }
         },
       })
@@ -170,9 +188,12 @@ export default Plugin.define({
           try {
             const result = await createNextSession(ctx, sessionID, current, referencePath)
             if (result.complete) return
+            const started = result.promptSent
+              ? ` Started it with: "${initialPrompt(result.next, result.reference)}"`
+              : " (auto-start failed; start it manually)"
             await ctx.session.synthetic({
               sessionID,
-              text: `Created a clean "${result.next}" session (${result.sessionID}) titled "${workflowTitle(result.next, result.reference)}". The TUI plugin will open it when that plugin part is loaded.`,
+              text: `Created a clean "${result.next}" session (${result.sessionID}) titled "${workflowTitle(result.next, result.reference)}".${started} The TUI will open it when that plugin part is loaded.`,
             })
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error)

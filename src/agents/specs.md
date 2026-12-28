@@ -216,6 +216,7 @@ When the user has **explicitly approved** the spec, call `workflow_advance` with
 Do NOT call `workflow_advance` until the user has confirmed the spec is correct.
 
 The workflow handoff opens a clean session with `planner` selected and a title
-derived from the spec path. It does not submit a command or prompt in that new
-session. As a user-driven alternative, after explicit approval the user may run
-`/advance <spec-path>` to perform the same handoff.
+derived from the spec path, and immediately starts it with the prompt
+"Make a plan for <spec-path>." so the planner begins work without waiting for
+user input. As a user-driven alternative, after explicit approval the user may
+run `/advance <spec-path>` to perform the same handoff.
