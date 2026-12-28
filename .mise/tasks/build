@@ -37,5 +37,11 @@ rm -rf dist/commands
 mkdir -p dist/commands
 cp -R src/commands/. dist/commands/
 
+# Copy script files into dist/scripts so they ship under dist/ in the package
+rm -rf dist/scripts
+mkdir -p dist/scripts
+cp -R src/scripts/. dist/scripts/
+find dist/scripts -name __pycache__ -type d -exec rm -rf {} +
+
 # If you need to exlude some packages from your bundle, you can use the --external flag. For example, to exclude the "lodash" package, you can run:
 # bun build ./src/index.ts --outdir dist --target bun --external lodash

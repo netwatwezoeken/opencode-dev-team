@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { version } from "../package.json"
@@ -31,7 +31,15 @@ async function materialize(project: string, directory: InstallableDirectory, mar
 }
 
 test("INSTALLABLE_DIRECTORIES covers the bundled directories", () => {
-  expect(INSTALLABLE_DIRECTORIES).toEqual(["agents", "commands", "knowledge", "references", "skills", "subagents"])
+  expect(INSTALLABLE_DIRECTORIES).toEqual([
+    "agents",
+    "commands",
+    "knowledge",
+    "references",
+    "scripts",
+    "skills",
+    "subagents",
+  ])
 })
 
 test("installAssets copies the directory into .opencode/", async () => {
@@ -82,6 +90,43 @@ test("installAll reinstalls a missing directory even when the version matches", 
     const target = join(project, ".opencode", "knowledge", "decision-defaults.md")
     expect(await readFile(target, "utf8")).toBe(await readFile(join(import.meta.dir, "knowledge", "decision-defaults.md"), "utf8"))
     expect(await readFile(join(project, ".opencode", "agents", "marker.md"), "utf8")).toBe("local edits in agents")
+  })
+})
+
+test("installAll reinstalls an empty directory even when the version matches", async () => {
+  await withTempProject(async (project) => {
+    await writeState(project, [...INSTALLABLE_DIRECTORIES])
+    for (const directory of INSTALLABLE_DIRECTORIES) {
+      await materialize(project, directory, `local edits in ${directory}`)
+    }
+    // Simulate a failed install: the directory exists but is empty.
+    await rm(join(project, ".opencode", "scripts"), { recursive: true, force: true })
+    await mkdir(join(project, ".opencode", "scripts"), { recursive: true })
+
+    const installed = await installAll(project)
+    expect(installed).toBe(1)
+
+    const target = join(project, ".opencode", "scripts", "plan_lint.py")
+    expect(await readFile(target, "utf8")).toBe(await readFile(join(import.meta.dir, "scripts", "plan_lint.py"), "utf8"))
+    expect(await readFile(join(project, ".opencode", "agents", "marker.md"), "utf8")).toBe("local edits in agents")
+  })
+})
+
+test("installAssets removes the target directory it created when the copy fails", async () => {
+  await withTempProject(async (project) => {
+    const missing = "knowledge" as InstallableDirectory
+    const sourceDir = join(import.meta.dir, missing)
+    const backup = join(project, "knowledge-backup")
+    await cp(sourceDir, backup, { recursive: true })
+    try {
+      await rm(sourceDir, { recursive: true, force: true })
+      await expect(installAssets(project, missing)).rejects.toThrow()
+      await expect(stat(join(project, ".opencode", missing))).rejects.toThrow()
+    } finally {
+      await rm(sourceDir, { recursive: true, force: true })
+      await cp(backup, sourceDir, { recursive: true })
+      await rm(backup, { recursive: true, force: true })
+    }
   })
 })
 

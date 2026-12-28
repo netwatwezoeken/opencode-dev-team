@@ -10,3 +10,4 @@ opencode-dev-team-*.tgz
 src/test/integration/.opencode/knowledge
 src/test/integration/.opencode/references
 src/test/integration/.opencode/skills
+*.pyc

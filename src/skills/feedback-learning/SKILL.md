@@ -315,7 +315,7 @@ amend: rollback the last change to CLAUDE.md
 amend: rollback all changes from today
 ```
 
-1. Read `./metrics/config-changelog.jsonl` to find the entry
+1. Read `.opencode/metrics/config-changelog.jsonl` to find the entry
 2. Restore `previous_value` to the target file and section
 3. Log the rollback as a new entry with `type: "rollback"`
 
@@ -363,7 +363,7 @@ content entries safely).
 ### Approval path
 
 1. Apply the proposed change (following the standard Processing Flow above).
-2. Append to `./metrics/config-changelog.jsonl` as usual.
+2. Append to `.opencode/metrics/config-changelog.jsonl` as usual.
 3. Write `reviewed_at` (ISO-8601 UTC) and `approved_by` (the user identifier from
    `approved_by` in the existing audit schema) back into the matching entry in
    `./metrics/pending-review.jsonl`.
@@ -371,7 +371,7 @@ content entries safely).
 ### Rejection path
 
 1. Do **not** apply the proposed change.
-2. Do **not** write to `./metrics/config-changelog.jsonl`.
+2. Do **not** write to `.opencode/metrics/config-changelog.jsonl`.
 3. Write `rejected_at` (ISO-8601 UTC) and `rejected_by` (same format as
    `approved_by`) into the matching entry in `./metrics/pending-review.jsonl`.
 

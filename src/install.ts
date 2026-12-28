@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { version } from "../package.json"
 
@@ -14,6 +14,7 @@ export const INSTALLABLE_DIRECTORIES = [
   "commands",
   "knowledge",
   "references",
+  "scripts",
   "skills",
   "subagents",
 ] as const
@@ -36,6 +37,20 @@ function isInstallableDirectory(value: unknown): value is InstallableDirectory {
 async function isDirectory(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * A directory counts as installed only when it is non-empty. An empty
+ * directory is the residue of a failed copy (the target is created before
+ * the copy runs) and must be retried, never recorded as installed.
+ */
+async function isNonEmptyDirectory(path: string): Promise<boolean> {
+  if (!(await isDirectory(path))) return false
+  try {
+    return (await readdir(path)).length > 0
   } catch {
     return false
   }
@@ -67,12 +82,20 @@ async function readState(opencodeDir: string): Promise<InstallState> {
  */
 export async function installAssets(projectDirectory: string, directory: InstallableDirectory): Promise<void> {
   const targetDir = join(projectDirectory, ".opencode", directory)
+  const preExisted = await isDirectory(targetDir)
   await mkdir(targetDir, { recursive: true })
-  await cp(join(import.meta.dir, directory), targetDir, {
-    recursive: true,
-    force: true,
-    filter: (src) => !src.endsWith(".DS_Store"),
-  })
+  try {
+    await cp(join(import.meta.dir, directory), targetDir, {
+      recursive: true,
+      force: true,
+      filter: (src) => !src.endsWith(".DS_Store"),
+    })
+  } catch (error) {
+    // Remove the empty target we created so a failed install is visible and
+    // is not recorded as installed. Pre-existing (user) content is kept.
+    if (!preExisted) await rm(targetDir, { recursive: true, force: true })
+    throw error
+  }
 }
 
 /**
@@ -93,7 +116,7 @@ export async function installAll(projectDirectory: string): Promise<number> {
   let installed = 0
   for (const directory of INSTALLABLE_DIRECTORIES) {
     const upToDate =
-      state.version === version && state.installed.includes(directory) && (await isDirectory(join(opencodeDir, directory)))
+      state.version === version && state.installed.includes(directory) && (await isNonEmptyDirectory(join(opencodeDir, directory)))
     if (upToDate) continue
 
     try {
@@ -107,7 +130,7 @@ export async function installAll(projectDirectory: string): Promise<number> {
   if (installed > 0) {
     const present: InstallableDirectory[] = []
     for (const directory of INSTALLABLE_DIRECTORIES) {
-      if (await isDirectory(join(opencodeDir, directory))) present.push(directory)
+      if (await isNonEmptyDirectory(join(opencodeDir, directory))) present.push(directory)
     }
     await writeFile(join(opencodeDir, VERSION_FILE), JSON.stringify({ version, installed: present }, null, 2) + "\n", "utf8")
   }
