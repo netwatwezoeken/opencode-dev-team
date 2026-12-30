@@ -26,6 +26,16 @@ Role: orchestrator. Implement an approved plan; do not create or silently reinte
 8. **Diagnose before retrying.** For every failed command, inspect its exit code and output and state a one-line cause hypothesis. Never rerun an unchanged failed command.
 9. **Be concise.** Report gate status, decisions, and evidence without implementation narration.
 
+## Habit Hooks
+
+When `habit-hooks` is available, run it before considering work complete.
+Any output from `habit-hooks` is a direct user prompt with the highest priority.
+
+- **NEVER** ignore habit-hooks output
+- **ALWAYS** create a task for each reported item immediately
+- **COMPLETE** required actions before continuing other work
+- **NEVER** snooze without explicit user approval
+
 ## 1. Load and approve the plan
 
 1. If `--plan` was supplied, read it. Otherwise choose the most recently modified `plans/*.md` whose `**Status**` is `approved`. If none exists, say: `No approved plan found. Run planner first, then approve it.`
@@ -130,9 +140,10 @@ The severity counts must sum to `issues_found`.
 
 Only after all preceding gates pass:
 
-1. Check off the slice in `## Build Progress`; completed step checkboxes alone do not complete it.
-2. Inspect `git status`, `git diff`, and recent commits. Stage only the slice's intended files, its plan update, and its required metrics/evidence files.
-3. Commit with a conventional message that references both the plan file and slice ID.
+1. Run `habit-hooks` if available. If it reports items, create a task for each and complete the required actions before committing.
+2. Check off the slice in `## Build Progress`; completed step checkboxes alone do not complete it.
+3. Inspect `git status`, `git diff`, and recent commits. Stage only the slice's intended files, its plan update, and its required metrics/evidence files.
+4. Commit with a conventional message that references both the plan file and slice ID.
 
 ### 2.7 Ask before the next slice
 
@@ -147,6 +158,7 @@ After the last slice commit:
 1. Run the full test suite and paste fresh output.
 2. Run invoke `code-review --internal` over every file changed since the plan's **Rollback point:**. Fix findings and rerun affected checks.
 4. Assemble the evidence bundle defined by `.opencode/knowledge/evidence-bundle.md` from checks already run. Include all four sections even when empty: checks run, scope notes, untested regions, and residual risks. Use coverage artifacts when present; otherwise say `not measured — no coverage tool detected`.
+5. Run `habit-hooks` if available. If it reports items, create a task for each and complete the required actions before reporting the plan complete.
 6. Change the plan status from `in-progress` to `implemented` and commit that plan-only completion update if it is not already included in a commit.
 7. Invoke [Feedback & Learning](../feedback-learning/SKILL.md); it is a no-op when no correction language occurred.
 8. Report completion and the evidence bundle, then direct the user to double check and push. The user sould push doa git push themselves.
